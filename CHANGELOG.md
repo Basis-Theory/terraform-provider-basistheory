@@ -1,3 +1,11 @@
+### [5.3.1](https://github.com/Basis-Theory/terraform-provider-basistheory/compare/v5.3.0...v5.3.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ENG-15470:** leave unset disable_detokenization to the API default ([#115](https://github.com/Basis-Theory/terraform-provider-basistheory/issues/115)) ([32a966e](https://github.com/Basis-Theory/terraform-provider-basistheory/commit/32a966e89e2336821d687fc1ea389187fcb9eb93))
+
+
 ## [5.3.0](https://github.com/Basis-Theory/terraform-provider-basistheory/compare/v5.2.0...v5.3.0) (2026-11-19)
 
 
