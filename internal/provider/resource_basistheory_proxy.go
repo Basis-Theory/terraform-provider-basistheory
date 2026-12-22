@@ -12,6 +12,7 @@ import (
 	basistheory "github.com/Basis-Theory/go-sdk/v8"
 	basistheoryClient "github.com/Basis-Theory/go-sdk/v8/client"
 	"github.com/Basis-Theory/go-sdk/v8/option"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -28,6 +29,7 @@ func resourceBasisTheoryProxy() *schema.Resource {
 		ReadContext:   resourceProxyRead,
 		UpdateContext: resourceProxyUpdate,
 		DeleteContext: resourceProxyDelete,
+		CustomizeDiff: customizeProxyDiff,
 
 		SchemaVersion: 1, // Increment schema version for the migration
 		StateUpgraders: []schema.StateUpgrader{
@@ -91,10 +93,10 @@ func resourceBasisTheoryProxy() *schema.Resource {
 				Computed:    true,
 			},
 			"disable_detokenization": {
-				Description: "When true, disables all detokenization processing and passes detokenization expressions through as literal text",
+				Description: "When true, disables all detokenization processing and passes detokenization expressions through as literal text. When unset, the API default applies",
 				Type:        schema.TypeBool,
 				Optional:    true,
-				Default:     false,
+				Computed:    true,
 			},
 			"created_at": {
 				Description: "Timestamp at which the Proxy was created",
@@ -847,6 +849,46 @@ func resourceProxyDelete(ctx context.Context, data *schema.ResourceData, meta in
 	return nil
 }
 
+func customizeProxyDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if diff.Id() != "" && becomesKeyless(diff) && configuredBool(diff.GetRawConfig(), "disable_detokenization") == nil {
+		return diff.SetNewComputed("disable_detokenization")
+	}
+	return nil
+}
+
+type requireAuthChange interface {
+	HasChange(string) bool
+	Get(string) interface{}
+}
+
+func becomesKeyless(data requireAuthChange) bool {
+	requireAuth, _ := data.Get("require_auth").(bool)
+	return data.HasChange("require_auth") && !requireAuth
+}
+
+// An update that omits the value resets it, so the stored value is sent.
+func proxyDisableDetokenization(data *schema.ResourceData) *bool {
+	if configured := configuredBool(data.GetRawConfig(), "disable_detokenization"); configured != nil {
+		return configured
+	}
+	if data.Id() == "" || becomesKeyless(data) {
+		return nil
+	}
+	return getBoolPointer(data.Get("disable_detokenization"))
+}
+
+func configuredBool(config cty.Value, name string) *bool {
+	if config.IsNull() || !config.IsKnown() {
+		return nil
+	}
+	value := config.GetAttr(name)
+	if value.IsNull() || !value.IsKnown() {
+		return nil
+	}
+	configured := value.True()
+	return &configured
+}
+
 func getProxyFromData(data *schema.ResourceData) basistheory.Proxy {
 	id := data.Id()
 	proxy := basistheory.Proxy{
@@ -855,7 +897,7 @@ func getProxyFromData(data *schema.ResourceData) basistheory.Proxy {
 		DestinationURL:        getStringPointer(data.Get("destination_url")),
 		ApplicationID:         getStringPointer(data.Get("application_id")),
 		RequireAuth:           getBoolPointer(data.Get("require_auth")),
-		DisableDetokenization: getBoolPointer(data.Get("disable_detokenization")),
+		DisableDetokenization: proxyDisableDetokenization(data),
 	}
 
 	// Handle request_transforms array

@@ -572,6 +572,18 @@ func TestResourceProxyWithDisableDetokenization(t *testing.T) {
 						"basistheory_proxy.terraform_test_proxy", "disable_detokenization", "false"),
 				),
 			},
+			{
+				Config: testAccProxyCreateWithDisableDetokenizationTrue,
+			},
+			{
+				Config: testAccProxyUpdateWithoutDisableDetokenization,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(
+						"basistheory_proxy.terraform_test_proxy", "name", "Terraform proxy without disable_detokenization"),
+					resource.TestCheckResourceAttr(
+						"basistheory_proxy.terraform_test_proxy", "disable_detokenization", "true"),
+				),
+			},
 		},
 	})
 }
@@ -1380,6 +1392,13 @@ resource "basistheory_proxy" "terraform_test_proxy" {
   name = "Terraform proxy with disable_detokenization"
   destination_url = "https://httpbin.org/post"
   disable_detokenization = false
+}
+`
+
+const testAccProxyUpdateWithoutDisableDetokenization = `
+resource "basistheory_proxy" "terraform_test_proxy" {
+  name = "Terraform proxy without disable_detokenization"
+  destination_url = "https://httpbin.org/post"
 }
 `
 
